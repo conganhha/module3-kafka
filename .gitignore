@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Data & artifacts
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.parquet
+*.jsonl
+!fixtures/**/*.jsonl
+!fixtures/*.jsonl
+
+# Logs
+*.log
+logs/
+
+# IDE & OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Environment
+.env
