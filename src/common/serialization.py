@@ -7,9 +7,9 @@ def serialize_event(event_data: Dict[str, Any]) -> bytes:
 
     Ensures Vietnamese / Unicode characters are preserved correctly without ascii escaping.
     """
-    # TODO: Học viên hoàn thiện logic hàm này theo hướng dẫn trong Lab Handout
-    # Gợi ý: dùng json.dumps với ensure_ascii=False và encode sang 'utf-8'
-    raise NotImplementedError("Học viên cần triển khai hàm serialize_event")
+    if not isinstance(event_data, dict):
+        raise TypeError(f"Expected dict, got {type(event_data).__name__}")
+    return json.dumps(event_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def deserialize_event(raw_bytes: bytes) -> Dict[str, Any]:
@@ -18,6 +18,20 @@ def deserialize_event(raw_bytes: bytes) -> Dict[str, Any]:
     Raises:
         ValueError: If input is not valid UTF-8 or not valid JSON object.
     """
-    # TODO: Học viên hoàn thiện logic giải mã bytes sang dictionary
-    # Kiểm tra kiểu dữ liệu, giải mã UTF-8 và parse JSON
-    raise NotImplementedError("Học viên cần triển khai hàm deserialize_event")
+    if not isinstance(raw_bytes, (bytes, bytearray)):
+        raise TypeError(f"Expected bytes, got {type(raw_bytes).__name__}")
+
+    try:
+        decoded_text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise ValueError(f"Invalid UTF-8 payload: {err}") from err
+
+    try:
+        data = json.loads(decoded_text)
+    except json.JSONDecodeError as err:
+        raise ValueError(f"Invalid JSON format: {err}") from err
+
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object (dict), got {type(data).__name__}")
+
+    return data

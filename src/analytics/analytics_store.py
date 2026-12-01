@@ -122,14 +122,79 @@ class AnalyticsStore:
             True if event was newly applied.
             False if event was a duplicate (metrics unchanged).
         """
-        # TODO: Học viên hoàn thiện logic giao dịch SQLite:
-        # 1. Bắt đầu transaction (BEGIN IMMEDIATE)
-        # 2. Deduplication: Kiểm tra xem event_id đã tồn tại trong processed_events chưa
-        # 3. Ghi vào processed_events
-        # 4. Ghi nhận customer_id vào customer_minute_activity
-        # 5. UPSERT chỉ số vào minute_metrics (ON CONFLICT(window_start_utc) DO UPDATE)
-        # 6. Commit transaction
-        raise NotImplementedError("Học viên cần triển khai hàm process_event_transactional")
+        event_id = event["event_id"]
+        event_type = event["event_type"]
+        customer_id = event["customer_id"]
+        event_time_utc = event["event_time"]
+        now_utc = datetime.now(timezone.utc).isoformat()
+        payload_str = json.dumps(event, ensure_ascii=False, sort_keys=True)
+
+        conn = self.get_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+
+            existing = conn.execute(
+                "SELECT payload_json FROM processed_events WHERE event_id = ?",
+                (event_id,),
+            ).fetchone()
+
+            if existing is not None:
+                if existing["payload_json"] != payload_str:
+                    logger.warning("Duplicate event_id %s with conflicting payload", event_id)
+                conn.execute("COMMIT;")
+                return False
+
+            conn.execute(
+                """
+                INSERT INTO processed_events (
+                    event_id, event_type, event_time_utc, window_start_utc,
+                    customer_id, topic, kafka_partition, kafka_offset,
+                    payload_json, created_at_utc
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                """,
+                (
+                    event_id, event_type, event_time_utc, window_utc,
+                    customer_id, topic, partition, offset, payload_str, now_utc,
+                ),
+            )
+
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO customer_minute_activity (
+                    window_start_utc, customer_id, first_seen_utc
+                ) VALUES (?, ?, ?);
+                """,
+                (window_utc, customer_id, now_utc),
+            )
+
+            if event_type == "OrderCreated":
+                order_inc, value_inc, view_inc = 1, int(event["total_amount"]), 0
+            elif event_type == "ProductViewed":
+                order_inc, value_inc, view_inc = 0, 0, 1
+            else:
+                order_inc, value_inc, view_inc = 0, 0, 0
+
+            conn.execute(
+                """
+                INSERT INTO minute_metrics (
+                    window_start_utc, order_count, created_order_value_vnd, product_view_count, updated_at_utc
+                ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(window_start_utc) DO UPDATE SET
+                    order_count = order_count + excluded.order_count,
+                    created_order_value_vnd = created_order_value_vnd + excluded.created_order_value_vnd,
+                    product_view_count = product_view_count + excluded.product_view_count,
+                    updated_at_utc = excluded.updated_at_utc;
+                """,
+                (window_utc, order_inc, value_inc, view_inc, now_utc),
+            )
+
+            conn.execute("COMMIT;")
+            return True
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
 
     def get_dashboard_metrics(self) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:

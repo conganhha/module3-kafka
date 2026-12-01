@@ -37,3 +37,8 @@ logs/
 
 # Environment
 .env
+
+# LMS runtime state (progress, last test run)
+lms/.state/
+lms/
+run_lms.sh
