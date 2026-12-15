@@ -1,0 +1,47 @@
+$ docker compose --profile monitoring up -d --build prometheus grafana lag-exporter
+$ docker compose --profile monitoring ps
+de-lag-exporter   Up
+grafana           Up      127.0.0.1:3000->3000/tcp
+prometheus        Up      127.0.0.1:9090->9090/tcp
+
+$ docker compose --profile monitoring exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+SUCCESS: 1 rule files found
+SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+$ docker compose --profile monitoring exec -T prometheus promtool check rules /etc/prometheus/alert_rules.yml
+SUCCESS: 2 rules found
+
+$ docker compose run --rm publisher python -m src.simulators.order_generator --count 80 --rate 4 --seed 42 --run-id m6b3-baseline
+Run ID: m6b3-baseline
+Generated: 80
+Delivered: 80
+Failed: 0
+
+$ curl PromQL: sum(bk_kafka_consumer_lag_records{group="realtime-analytics-v1"})
+0
+
+$ docker compose stop analytics
+ Container de-analytics Stopped
+
+$ docker compose run --rm publisher python -m src.simulators.order_generator --count 100 --rate 5 --seed 43 --run-id m6b3-incident
+Run ID: m6b3-incident
+Generated: 100
+Delivered: 100
+Failed: 0
+
+$ curl PromQL: up{job="analytics"}
+0
+$ curl PromQL: sum(bk_kafka_consumer_lag_records{group="realtime-analytics-v1"})
+100
+
+$ docker compose start analytics
+ Container de-analytics Started
+$ curl PromQL: sum(bk_kafka_consumer_lag_records{group="realtime-analytics-v1"})
+0
+
+$ docker compose exec -T analytics python -m src.monitoring.verify_run --run-id m6b3-incident --expected 100
+--- VERIFICATION RESULT FOR RUN: m6b3-incident ---
+Database: /data/realtime_analytics.db
+Expected distinct events: 100
+Actual distinct events:   100
+STATUS: PASSED (Exact match! Pipeline successfully caught up without loss or logic duplicates)
