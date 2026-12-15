@@ -1,0 +1,16 @@
+$ docker compose build analytics dashboard
+#18 DONE 0.0s
+
+#19 [dashboard] resolving provenance for metadata file
+#19 DONE 0.0s
+ Image module3-kafka-dashboard Built 
+ Image module3-kafka-analytics Built 
+
+$ docker compose ps
+NAME           IMAGE                                                                     COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+de-analytics   sha256:8a28b6768ed30933ef547af1cafd14d77529be0d37a69bec8e66e9597cbfa425   "python -m src.analy…"   analytics   46 seconds ago   Up 26 seconds             127.0.0.1:9108->9108/tcp
+de-dashboard   sha256:98102799043892cf5841b5b2e9f4f4ac19a7771abfeaaf099e17ceadb20db012   "streamlit run src/d…"   dashboard   46 seconds ago   Up 26 seconds             127.0.0.1:8501->8501/tcp
+kafka          apache/kafka:4.4.0                                                        "/__cacert_entrypoin…"   kafka       46 seconds ago   Up 43 seconds (healthy)   0.0.0.0:9092->9092/tcp, [::]:9092->9092/tcp
+
+$ curl -s -o /dev/null -w '%{http_code}' http://localhost:8501/
+200
