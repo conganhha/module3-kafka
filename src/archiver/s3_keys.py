@@ -13,8 +13,21 @@ def build_s3_key(
     raw/topic=<topic>/dt=<UTC-event-date>/partition=<partition>/offset=<zero-padded-offset>.json
     If event_time is missing or invalid, stores under unknown/ prefix.
     """
-    # TODO: Học viên hoàn thiện logic tạo key S3 xác định theo quy ước:
-    # 1. offset zero-padded 20 chữ số (f"{offset:020d}")
-    # 2. Parse event_time sang UTC date (YYYY-MM-DD)
-    # 3. Trả về đúng đường dẫn phân cấp raw/topic=.../dt=.../partition=.../offset=...
-    raise NotImplementedError("Học viên cần triển khai hàm build_s3_key")
+    offset_padded = f"{offset:020d}"
+    invalid_key = f"raw/invalid/topic={topic}/partition={partition}/offset={offset_padded}.json"
+
+    if not event_time:
+        return invalid_key
+
+    try:
+        time_str = event_time.strip()
+        if time_str.endswith("Z"):
+            time_str = time_str[:-1] + "+00:00"
+        dt_utc = datetime.fromisoformat(time_str).astimezone(timezone.utc)
+    except (ValueError, TypeError):
+        return invalid_key
+
+    return (
+        f"raw/topic={topic}/dt={dt_utc.strftime('%Y-%m-%d')}/"
+        f"partition={partition}/offset={offset_padded}.json"
+    )

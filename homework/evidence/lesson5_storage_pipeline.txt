@@ -1,0 +1,20 @@
+$ docker logs de-archiver | grep 'raw/topic='
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-order-events/dt=2026-11-02/partition=1/offset=00000000000000000001.json (EventID=O1)
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-order-events/dt=2026-11-02/partition=2/offset=00000000000000000002.json (EventID=O2)
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-order-events/dt=2026-11-02/partition=2/offset=00000000000000000003.json (EventID=O3)
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-activity-events/dt=2026-11-02/partition=2/offset=00000000000000000003.json (EventID=V1)
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-activity-events/dt=2026-11-02/partition=2/offset=00000000000000000004.json (EventID=V4)
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-activity-events/dt=2026-11-02/partition=2/offset=00000000000000000005.json (EventID=V3)
+2026-12-15 01:31:53 [S3_PERSISTED] Key=raw/topic=lab6-activity-events/dt=2026-11-02/partition=0/offset=00000000000000000001.json (EventID=V2)
+
+$ docker compose --profile storage run --rm warehouse-loader python -m src.warehouse.load_events --prefix raw/
+INFO Scanning s3://ecommerce-raw/raw/
+INFO Inserted 6 rows into analytics.orders
+INFO Inserted 8 rows into analytics.product_views
+INFO --- LOAD SUMMARY --- {'orders_loaded': 6, 'views_loaded': 8, 'skipped': 0}
+
+$ docker compose --profile storage exec -T clickhouse clickhouse-client --user default --password analytics-dev --query "SELECT count() AS orders, sum(total_amount) AS gmv FROM analytics.orders FINAL"
+3	549000
+
+$ docker compose --profile storage exec -T clickhouse clickhouse-client --user default --password analytics-dev --query "SELECT count() AS views FROM analytics.product_views FINAL"
+4
